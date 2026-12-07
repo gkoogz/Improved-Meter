@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test"
 import type { SessionMessageAssistant, SessionMessageInfo } from "@opencode/client"
-import { activityPhase, createRollingOutput } from "../src/activity"
+import type { Context } from "@opencode/plugin/gui"
+import { createRollingOutput, sessionActivity } from "../src/activity"
+import en from "../src/i18n/en"
+import { compactLabel } from "../src/label"
 import { liveMeter, turnMeter } from "../src/meter"
 
 const input = {
@@ -45,9 +48,9 @@ test("tool JSON and short deltas contribute without rounding every chunk", () =>
 })
 
 test("the label can render while queued or waiting before any assistant output", () => {
-  expect(liveMeter([], { ...input, running: false, queued: true })?.phase).toBe("queued")
+  expect(liveMeter([], { ...input, running: false, queued: true })?.activity?.phase).toBe("queued")
   const meter = liveMeter([], input)
-  expect(meter?.phase).toBe("waiting")
+  expect(meter?.activity?.phase).toBe("waiting")
   expect(meter?.recentRate).toBeUndefined()
   expect(liveMeter([], { ...input, running: false })).toBeUndefined()
 })
@@ -60,14 +63,23 @@ test("the same tool moves from writing its arguments to running", () => {
     time: { created: 2_000 },
   }
   const writing = step({ content: [{ ...tool, state: { status: "streaming", input: "{" } }] })
-  expect(activityPhase([writing], input)).toBe("toolInput")
+  expect(sessionActivity([writing], input)).toEqual({ phase: "toolInput", toolName: "shell" })
   const running = step({
     time: { created: 1_000, streamed: 3_000 },
     content: [{ ...tool, state: { status: "running", input: {}, metadata: {} } }],
   })
-  expect(activityPhase([running], input)).toBe("tool")
-  expect(activityPhase([running], { ...input, approval: true })).toBe("approval")
-  expect(activityPhase([running], { ...input, answer: true })).toBe("answer")
+  expect(sessionActivity([running], input)).toEqual({ phase: "tool", toolName: "shell" })
+  expect(sessionActivity([running], { ...input, approval: true })).toEqual({ phase: "approval" })
+  expect(sessionActivity([running], { ...input, answer: true })).toEqual({ phase: "answer" })
+
+  const ctx = {
+    t: (key: keyof typeof en, values: Record<string, string> = {}) =>
+      en[key].replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]),
+  } as unknown as Context
+  expect(compactLabel(ctx, liveMeter([writing], input)!, false)).toBe("Writing shell call")
+  expect(compactLabel(ctx, liveMeter([running], input)!, false)).toBe("Running shell")
+  expect(compactLabel(ctx, liveMeter([], { ...input, running: false, backgroundTool: true })!, false))
+    .toBe("Background shell")
 })
 
 test("compaction and background work have separate labels", () => {
@@ -79,9 +91,10 @@ test("compaction and background work have separate labels", () => {
     summary: "",
     time: { created: 2_000 },
   }
-  expect(activityPhase([compaction], input)).toBe("compacting")
-  expect(activityPhase([], { ...input, running: false, subagent: true })).toBe("subagent")
-  expect(activityPhase([], { ...input, running: false, backgroundTool: true })).toBe("backgroundTool")
+  expect(sessionActivity([compaction], input)).toEqual({ phase: "compacting" })
+  expect(sessionActivity([], { ...input, running: false, subagent: true })).toEqual({ phase: "subagent" })
+  expect(sessionActivity([], { ...input, running: false, backgroundTool: true }))
+    .toEqual({ phase: "backgroundTool", toolName: "shell" })
 })
 
 test("whole-turn throughput still uses the upstream formula", () => {

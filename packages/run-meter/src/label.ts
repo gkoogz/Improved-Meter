@@ -3,7 +3,8 @@ import { formatCost, formatDuration, formatRate, type LiveMeter, type TurnMeter 
 
 export function compactLabel(ctx: Context, meter: LiveMeter, showCost = true) {
   const parts: string[] = []
-  if (meter.phase) parts.push(ctx.t(`phase.${meter.phase}`))
+  const status = activityLabel(ctx, meter)
+  if (status) parts.push(status)
   if (meter.recentRate !== undefined) {
     parts.push(ctx.t("meter.recent", { rate: formatRate(meter.recentRate) }))
   }
@@ -13,6 +14,16 @@ export function compactLabel(ctx: Context, meter: LiveMeter, showCost = true) {
   if (meter.ttft !== undefined) parts.push(formatDuration(meter.ttft))
   if (showCost && meter.turnId) parts.push(ctx.t("meter.cost", { cost: formatCost(meter.cost) }))
   return parts.join(" · ") || ctx.t("meter.empty")
+}
+
+function activityLabel(ctx: Context, meter: LiveMeter) {
+  if (!meter.activity) return undefined
+  const { phase, toolName } = meter.activity
+  if (toolName && (phase === "tool" || phase === "toolInput" || phase === "backgroundTool")) {
+    const tool = toolName === "execute" ? "Code Mode" : toolName.replace(/[_-]+/g, " ")
+    return ctx.t(`phase.${phase}.named`, { tool })
+  }
+  return ctx.t(`phase.${phase}`)
 }
 
 export function fullLabel(ctx: Context, meter: TurnMeter, showCost = true) {
@@ -31,10 +42,11 @@ export function fullLabel(ctx: Context, meter: TurnMeter, showCost = true) {
 }
 
 export function meterDetails(ctx: Context, meter: LiveMeter, showCost = true) {
+  const status = meter.activity?.phase === "waiting" ? ctx.t("meter.waitingDetails") : activityLabel(ctx, meter)
   return [
-    ...(meter.phase ? [{
+    ...(status ? [{
       label: ctx.t("meter.status"),
-      value: meter.phase === "waiting" ? ctx.t("meter.waitingDetails") : ctx.t(`phase.${meter.phase}`),
+      value: status,
     }] : []),
     ...(meter.recentRate === undefined ? [] : [{
       label: ctx.t("meter.recentLabel"),

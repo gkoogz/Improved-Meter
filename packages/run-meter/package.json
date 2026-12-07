@@ -1,6 +1,6 @@
 {
   "name": "@gkoogz/improved-meter",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Rolling token rate, turn throughput, and activity status for OpenCode Desktop",
   "type": "module",
   "license": "MIT",

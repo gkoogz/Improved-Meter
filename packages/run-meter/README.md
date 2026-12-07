@@ -30,13 +30,13 @@ The cost is for the current turn only. The context usage indicator shows the ses
 | Queued | A prompt is in the OpenCode inbox and the session is waiting to start. |
 | Waiting for model | No output has arrived for the next step. The provider may be queued, loading its model, or reading context. OpenCode's events group these waits together. |
 | Generating | The model has begun streaming text or reasoning. |
-| Writing tool call | The model is generating the arguments for a tool. |
-| Running tool | A foreground shell command or other tool is running. |
+| Writing tool call | The model is generating arguments for a tool. Includes the tool name when available, such as **Writing shell call**. |
+| Running tool | A foreground tool is running. Includes the tool name when available, such as **Running shell**. |
 | Waiting for approval | A tool permission is awaiting a decision. |
 | Waiting for your answer | An OpenCode form or question is awaiting a reply. |
 | Compacting | OpenCode is summarizing the chat to free context. |
 | Retrying | OpenCode scheduled another attempt after a provider error. |
-| Background tool | A shell task is still running after the chat went idle. |
+| Background shell | A shell task is still running after the chat went idle. |
 | Subagent running | A child session is running after the parent went idle. |
 | Finished, Failed, Stopped | The session just reached the corresponding outcome. |
 

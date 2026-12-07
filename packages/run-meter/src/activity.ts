@@ -70,36 +70,47 @@ export interface ActivityInput {
   readonly firstOutput?: (step: SessionMessageAssistant) => number | undefined
 }
 
-export function activityPhase(messages: readonly SessionMessageInfo[], state: ActivityInput): Phase | undefined {
-  if (state.approval) return "approval"
-  if (state.answer) return "answer"
+export interface SessionActivity {
+  readonly phase: Phase
+  readonly toolName?: string
+}
+
+export function sessionActivity(
+  messages: readonly SessionMessageInfo[],
+  state: ActivityInput,
+): SessionActivity | undefined {
+  if (state.approval) return { phase: "approval" }
+  if (state.answer) return { phase: "answer" }
 
   const last = messages.at(-1)
   if (!state.running) {
-    if (state.queued) return "queued"
-    if (state.backgroundTool) return "backgroundTool"
-    if (state.subagent) return "subagent"
+    if (state.queued) return { phase: "queued" }
+    if (state.backgroundTool) return { phase: "backgroundTool", toolName: "shell" }
+    if (state.subagent) return { phase: "subagent" }
     if (last?.type !== "idle" || state.now - last.time.created > 2_000) return
-    if (last.outcome === "failed") return "failed"
-    if (last.outcome === "interrupted") return "stopped"
-    return "finished"
+    if (last.outcome === "failed") return { phase: "failed" }
+    if (last.outcome === "interrupted") return { phase: "stopped" }
+    return { phase: "finished" }
   }
 
   const idle = messages.findLastIndex((message) => message.type === "idle")
   const activity = messages.slice(idle + 1).findLast((message) =>
     message.type === "assistant" || message.type === "compaction" || message.type === "shell",
   )
-  if (activity?.type === "compaction" && activity.status === "running") return "compacting"
-  if (activity?.type === "shell" && activity.status === "running") return "tool"
-  if (activity?.type !== "assistant") return "waiting"
-  if (activity.retry && activity.retry.at > state.now) return "retrying"
-  if (activity.content.some((part) => part.type === "tool" && part.state.status === "streaming")) return "toolInput"
-  if (activity.content.some((part) => part.type === "tool" && part.state.status === "running")) return "tool"
+  if (activity?.type === "compaction" && activity.status === "running") return { phase: "compacting" }
+  if (activity?.type === "shell" && activity.status === "running") return { phase: "tool", toolName: "shell" }
+  if (activity?.type !== "assistant") return { phase: "waiting" }
+  if (activity.retry && activity.retry.at > state.now) return { phase: "retrying" }
+  const tools = activity.content.filter((part) => part.type === "tool")
+  const streaming = tools.find((part) => part.state.status === "streaming")
+  if (streaming) return { phase: "toolInput", toolName: streaming.name }
+  const running = tools.find((part) => part.state.status === "running")
+  if (running) return { phase: "tool", toolName: running.name }
   if (
     activity.time.streamed === undefined &&
     (state.firstOutput?.(activity) !== undefined ||
     activity.content.some((part) => (part.type === "text" || part.type === "reasoning") && part.text.length > 0)
     )
-  ) return "generating"
-  return "waiting"
+  ) return { phase: "generating" }
+  return { phase: "waiting" }
 }
