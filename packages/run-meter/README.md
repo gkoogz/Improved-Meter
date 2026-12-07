@@ -1,19 +1,15 @@
-# @kyan-plugins/run-meter
+# Improved Meter
 
-Live turn throughput, time to first token, and cost in the OpenCode Desktop session header. It sits to the left of the
-other session-header indicators and keeps the settled rate in the assistant footer's hover row.
-
-![The run meter in the session header](assets/header.png)
+Live throughput and activity in the OpenCode Desktop session header. Based on [Run Meter by Kyan Bosman](https://github.com/kyan0045/opencode-plugins/tree/main/packages/run-meter).
 
 ## What it shows
 
-- The header indicator shows `~54.3 tok/s · 2.3s · $0.00` while a turn runs, then clears two seconds after the step
-  settles.
-- Hover or focus it for output tokens, active time, time to first token, turn cost, and whether the rate is still estimated.
-  Press Escape to dismiss the card.
+- The header can show `Generating · 10s ~48.0 tok/s · Turn ~22.1 tok/s · 2.3s · $0.00`.
+- **10s** estimates recent output from streamed text, reasoning, tool arguments, and foreground compaction text. Idle seconds count in the trailing window, so a pause drops the rate to zero. The first reading uses the available interval, with a minimum of one second. The live window starts fresh when OpenCode reloads the plugin.
+- **Turn** preserves Run Meter's original rate across the turn's model steps. It includes time to first output and excludes time spent executing tools between requests. Hover or focus for the full metrics. Press Escape to close the card.
 - Click it to open **Run history** in the side panel for the current session.
 - The settled rate is appended to the assistant footer's hover row, next to the agent, model, and duration.
-- **Settings > Run meter** controls the session header, composer row, assistant footer, and whether turn cost appears.
+- **Settings > Improved Meter** controls the session header, composer row, assistant footer, and whether turn cost appears.
 
 The estimate loses its `~` when the step's response body ends. A settled turn uses the TUI's exact formula:
 
@@ -27,17 +23,30 @@ usage only when the step ends. TTFT comes from the window's `session.text.starte
 
 The cost is for the current turn only. The context usage indicator shows the session total.
 
+## Status labels
+
+| Status | Meaning |
+| --- | --- |
+| Queued | A prompt is in the OpenCode inbox and the session is waiting to start. |
+| Waiting for model | No output has arrived for the next step. The provider may be queued, loading its model, or reading context. OpenCode's events group these waits together. |
+| Generating | The model has begun streaming text or reasoning. |
+| Writing tool call | The model is generating the arguments for a tool. |
+| Running tool | A foreground shell command or other tool is running. |
+| Waiting for approval | A tool permission is awaiting a decision. |
+| Waiting for your answer | An OpenCode form or question is awaiting a reply. |
+| Compacting | OpenCode is summarizing the chat to free context. |
+| Retrying | OpenCode scheduled another attempt after a provider error. |
+| Background tool | A shell task is still running after the chat went idle. |
+| Subagent running | A child session is running after the parent went idle. |
+| Finished, Failed, Stopped | The session just reached the corresponding outcome. |
+
 ## Where it appears
 
 ### Assistant footer
 
-![The settled rate in the assistant footer](assets/footer.png)
-
 The settled rate appends to the assistant footer's hover row, next to the agent, model, and duration.
 
 ### Composer pill
-
-![The optional composer pill](assets/pill.png)
 
 Turn on **Composer row** in Settings to use the standard OpenCode composer pill above the prompt.
 
@@ -76,15 +85,21 @@ independently, so two windows writing at the same moment can lose one record (la
 
 ## Install
 
-```bash
-opencode plugin add @kyan-plugins/run-meter
+1. Download the ZIP from [Improved Meter releases](https://github.com/gkoogz/Improved-Meter/releases) and extract it to a permanent folder.
+2. In `~/.config/opencode/opencode.json` or `opencode.jsonc`, replace the `@kyan-plugins/run-meter` entry with the absolute path to the extracted folder containing `package.json`. Keep any other plugin entries. On Windows, forward slashes work in the path.
+3. Reload OpenCode Desktop. **Settings > Extensions > Plugins** lists the plugin once it loads.
+
+```jsonc
+{
+  "plugins": ["C:/Tools/Improved-Meter"]
+}
 ```
 
-Requires OpenCode Desktop 2.2.0 or newer. **Settings > Extensions > Plugins** lists it after it loads.
+Requires OpenCode Desktop 2.2.0 or newer.
 
 ## Settings
 
-All four toggles live under **Settings > Run meter**:
+All four toggles live under **Settings > Improved Meter**.
 
 - **Session header** is on. The compact indicator beside the other header indicators.
 - **Composer row** is off. Enables the standard OpenCode composer pill above the prompt.
@@ -115,7 +130,8 @@ can change that API, so check the release notes before assuming a newer app work
 
 ```bash
 bun install
-bun run dev     # rebuilds dist/gui-experimental.cjs on change
+bun run --filter @gkoogz/improved-meter build
+bun test packages/run-meter/test
 ```
 
 To test a local checkout, point the global config at it instead of the package name:
@@ -123,7 +139,7 @@ To test a local checkout, point the global config at it instead of the package n
 ```jsonc
 // ~/.config/opencode/opencode.jsonc
 {
-  "plugins": ["/path/to/opencode-plugins/packages/run-meter"]
+  "plugins": ["/path/to/Improved-Meter/packages/run-meter"]
 }
 ```
 

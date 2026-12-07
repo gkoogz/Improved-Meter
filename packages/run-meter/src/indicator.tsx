@@ -1,39 +1,19 @@
 import { createEffect, createSignal, createUniqueId, For, onCleanup, Show } from "solid-js"
 import { Portal } from "solid-js/web"
 import { usePlugin, type MountedSession } from "@opencode/plugin/gui"
-import { turnMeter, type MeterInput, type TurnMeter } from "./meter"
+import type { LiveMeter } from "./meter"
 import { compactLabel, meterDetails } from "./label"
 
 const fallbackCardWidth = 208
 
 export function RunMeter(props: {
   session: MountedSession
-  active: boolean
-  now: () => number
-  firstOutput: MeterInput["firstOutput"]
+  read: () => LiveMeter | undefined
   showCost: () => boolean
 }) {
   const ctx = usePlugin()
-  const [frozen, setFrozen] = createSignal<TurnMeter>()
-
-  const meter = () => {
-    if (!props.active || !props.session.id) return undefined
-    const data = props.session.server.data
-
-    return turnMeter(data.session.message.list(props.session.id), {
-      now: props.now(),
-      running: data.session.status(props.session.id) === "running",
-      settleMs: 2_000,
-      firstOutput: props.firstOutput,
-    })
-  }
-  const live = () => meter()
-  const shown = () => {
-    const snapshot = frozen()
-    const current = live()
-    if (snapshot && current && snapshot.turnId !== current.turnId) return current
-    return snapshot ?? current
-  }
+  const [frozen, setFrozen] = createSignal<LiveMeter>()
+  const shown = () => props.read() ?? frozen()
 
   return (
     <Show when={shown()}>
@@ -76,7 +56,7 @@ export function RunMeter(props: {
         }
         const show = () => {
           cancelHide()
-          setFrozen(live())
+          setFrozen(props.read())
           setVisible(true)
           place()
           requestAnimationFrame(place)
@@ -145,7 +125,7 @@ export function RunMeter(props: {
   )
 }
 
-function TooltipBody(props: { meter: TurnMeter; showCost: () => boolean }) {
+function TooltipBody(props: { meter: LiveMeter; showCost: () => boolean }) {
   const ctx = usePlugin()
 
   return (

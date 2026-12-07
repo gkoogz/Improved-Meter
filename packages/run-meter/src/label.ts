@@ -1,18 +1,18 @@
 import type { Context } from "@opencode/plugin/gui"
-import { formatCost, formatDuration, formatRate, type TurnMeter } from "./meter"
+import { formatCost, formatDuration, formatRate, type LiveMeter, type TurnMeter } from "./meter"
 
-export function compactLabel(ctx: Context, meter: TurnMeter, showCost = true) {
-  const rate =
-    meter.rate === undefined
-      ? undefined
-      : meter.estimated
-        ? ctx.t("meter.rate.live", { rate: formatRate(meter.rate) })
-        : ctx.t("meter.rate", { rate: formatRate(meter.rate) })
-  const ttft = meter.ttft === undefined ? undefined : formatDuration(meter.ttft)
-  const head = [rate, ttft].filter((part) => part !== undefined)
-
-  if (head.length === 0) return meter.running ? ctx.t("meter.starting") : ctx.t("meter.empty")
-  return [...head, ...(showCost ? [ctx.t("meter.cost", { cost: formatCost(meter.cost) })] : [])].join(" · ")
+export function compactLabel(ctx: Context, meter: LiveMeter, showCost = true) {
+  const parts: string[] = []
+  if (meter.phase) parts.push(ctx.t(`phase.${meter.phase}`))
+  if (meter.recentRate !== undefined) {
+    parts.push(ctx.t("meter.recent", { rate: formatRate(meter.recentRate) }))
+  }
+  if (meter.rate !== undefined) {
+    parts.push(ctx.t("meter.turn", { rate: `${meter.estimated ? "~" : ""}${formatRate(meter.rate)}` }))
+  }
+  if (meter.ttft !== undefined) parts.push(formatDuration(meter.ttft))
+  if (showCost && meter.turnId) parts.push(ctx.t("meter.cost", { cost: formatCost(meter.cost) }))
+  return parts.join(" · ") || ctx.t("meter.empty")
 }
 
 export function fullLabel(ctx: Context, meter: TurnMeter, showCost = true) {
@@ -30,8 +30,20 @@ export function fullLabel(ctx: Context, meter: TurnMeter, showCost = true) {
     : undefined
 }
 
-export function meterDetails(ctx: Context, meter: TurnMeter, showCost = true) {
+export function meterDetails(ctx: Context, meter: LiveMeter, showCost = true) {
   return [
+    ...(meter.phase ? [{
+      label: ctx.t("meter.status"),
+      value: meter.phase === "waiting" ? ctx.t("meter.waitingDetails") : ctx.t(`phase.${meter.phase}`),
+    }] : []),
+    ...(meter.recentRate === undefined ? [] : [{
+      label: ctx.t("meter.recentLabel"),
+      value: ctx.t("meter.rate.live", { rate: formatRate(meter.recentRate) }),
+    }]),
+    ...(meter.rate === undefined ? [] : [{
+      label: ctx.t("meter.turnLabel"),
+      value: ctx.t(meter.estimated ? "meter.rate.live" : "meter.rate", { rate: formatRate(meter.rate) }),
+    }]),
     {
       label: ctx.t("meter.output"),
       value: `${meter.estimated ? "~" : ""}${ctx.plural("meter.tokens", Math.round(meter.output))}`,

@@ -33,8 +33,8 @@
       },
     },
     "packages/run-meter": {
-      "name": "@kyan-plugins/run-meter",
-      "version": "0.1.0",
+      "name": "@gkoogz/improved-meter",
+      "version": "0.3.0",
       "devDependencies": {
         "@opencode/client": "2.2.0",
         "@opencode/plugin": "2.2.0",
@@ -213,7 +213,7 @@
 
     "@kyan-plugins/memory-monitor": ["@kyan-plugins/memory-monitor@workspace:packages/memory-monitor"],
 
-    "@kyan-plugins/run-meter": ["@kyan-plugins/run-meter@workspace:packages/run-meter"],
+    "@gkoogz/improved-meter": ["@gkoogz/improved-meter@workspace:packages/run-meter"],
 
     "@napi-rs/lzma-linux-x64-gnu": ["@napi-rs/lzma-linux-x64-gnu@1.5.1", "", { "os": "linux", "cpu": "x64" }, "sha512-oTXEIha4SsuXdTA4Iyskj0kpdx2yVXdhd75c2v3xGrHFfVMsbhTPZU/nMPL4sWKo4pBHm3aucLaqGlF696dTyQ=="],
 

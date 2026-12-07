@@ -1,15 +1,16 @@
-# opencode-plugins
+# Improved Meter
 
-GUI plugins for [OpenCode Desktop](https://opencode.ai).
+A [Run Meter](https://github.com/kyan0045/opencode-plugins/tree/main/packages/run-meter) fork for [OpenCode Desktop](https://opencode.ai). The session header shows a rolling 10-second token rate, the original turn rate, and what the session is doing.
+
+See [installation, rate definitions, and status labels](packages/run-meter/README.md). A prebuilt plugin is available from [Releases](https://github.com/gkoogz/Improved-Meter/releases).
 
 ## Packages
 
 - [`@kyan-plugins/go-usage`](packages/go-usage): ambient OpenCode Go allowance meter in the session header.
-- [`@kyan-plugins/run-meter`](packages/run-meter): live turn throughput, time to first token, and cost in the session
-  header, with a run history panel.
+- [Improved Meter](packages/run-meter) shows live throughput and session activity. This is the package maintained in this fork.
 - [`@kyan-plugins/memory-monitor`](packages/memory-monitor): app and OpenCode server memory in the titlebar, Linux only.
 
-Each package publishes to npm and installs with:
+The two upstream companion packages install from npm:
 
 ```bash
 opencode plugin add @kyan-plugins/<name>

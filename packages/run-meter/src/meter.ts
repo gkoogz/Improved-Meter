@@ -1,4 +1,5 @@
 import type { SessionMessageAssistant, SessionMessageInfo } from "@opencode/client"
+import { activityPhase, type ActivityInput, type Phase } from "./activity"
 
 const defaultSettleMs = 12_000
 
@@ -19,6 +20,34 @@ export interface TurnMeter {
   readonly output: number
   readonly duration: number
   readonly running: boolean
+}
+
+export interface LiveMeter extends TurnMeter {
+  readonly phase: Phase | undefined
+  readonly recentRate: number | undefined
+}
+
+export function liveMeter(
+  messages: readonly SessionMessageInfo[],
+  input: ActivityInput & { readonly recentRate?: number; readonly settleMs?: number },
+): LiveMeter | undefined {
+  const phase = activityPhase(messages, input)
+  const turn = turnMeter(messages, input)
+  if (!phase && !turn) return undefined
+
+  return {
+    turnId: undefined,
+    rate: undefined,
+    estimated: false,
+    ttft: undefined,
+    cost: 0,
+    output: 0,
+    duration: 0,
+    running: input.running,
+    ...turn,
+    phase,
+    recentRate: input.recentRate,
+  }
 }
 
 export function turnMeter(messages: readonly SessionMessageInfo[], input: MeterInput): TurnMeter | undefined {

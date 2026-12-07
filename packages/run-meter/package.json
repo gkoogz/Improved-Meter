@@ -1,7 +1,7 @@
 {
-  "name": "@kyan-plugins/run-meter",
-  "version": "0.2.0",
-  "description": "Live turn throughput, time to first token, and cost in the OpenCode Desktop session header",
+  "name": "@gkoogz/improved-meter",
+  "version": "0.3.0",
+  "description": "Rolling token rate, turn throughput, and activity status for OpenCode Desktop",
   "type": "module",
   "license": "MIT",
   "author": "Kyan Bosman <git@kyanbosman.com>",
@@ -15,12 +15,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kyan0045/opencode-plugins.git",
+    "url": "git+https://github.com/gkoogz/Improved-Meter.git",
     "directory": "packages/run-meter"
   },
-  "homepage": "https://github.com/kyan0045/opencode-plugins/tree/main/packages/run-meter#readme",
+  "homepage": "https://github.com/gkoogz/Improved-Meter#readme",
   "bugs": {
-    "url": "https://github.com/kyan0045/opencode-plugins/issues"
+    "url": "https://github.com/gkoogz/Improved-Meter/issues"
   },
   "exports": {
     "./gui-experimental": "./dist/gui-experimental.cjs"

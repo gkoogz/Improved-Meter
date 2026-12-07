@@ -8,9 +8,11 @@ import {
   SettingsPage,
   Slot,
   Style,
+  type MountedSession,
   type PanelTab,
 } from "@opencode/plugin/gui"
-import { turnMeter } from "./meter"
+import { liveMeter, turnMeter } from "./meter"
+import { createRollingOutput } from "./activity"
 import { compactLabel, fullLabel, meterDetails } from "./label"
 import { mountFooterMeter } from "./footer"
 import { createTurnRecorder, mergeSamples } from "./history"
@@ -28,6 +30,8 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   const timer = setInterval(() => setNow(Date.now()), 500)
   onCleanup(() => clearInterval(timer))
   const firstOutput = new Map<string, Map<string, number>>()
+  type ServerData = MountedSession["server"]["data"]
+  const rollingByServer = new WeakMap<ServerData, ReturnType<typeof createRollingOutput>>()
   const record = (sessionID: string, messageID: string, at: number) => {
     const steps = firstOutput.get(sessionID) ?? new Map<string, number>()
     if (!steps.has(messageID)) steps.set(messageID, at)
@@ -43,15 +47,36 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     (servers) => {
       for (const data of servers) {
         if (!data) continue
+        const rolling = createRollingOutput()
+        rollingByServer.set(data, rolling)
+        const recordDelta = (event: { data: { sessionID: string; delta: string } }) =>
+          rolling.add(event.data.sessionID, event.data.delta, Date.now())
+        onCleanup(data.on("session.text.delta", recordDelta))
+        onCleanup(data.on("session.reasoning.delta", recordDelta))
+        onCleanup(data.on("session.tool.input.delta", recordDelta))
+        onCleanup(data.on("session.compaction.delta", (event) =>
+          rolling.add(event.data.sessionID, event.data.text, Date.now()),
+        ))
         onCleanup(
           data.on("session.execution.started", (event) => {
             firstOutput.delete(event.data.sessionID)
+            rolling.clear(event.data.sessionID)
             turns.start(event)
           }),
         )
-        onCleanup(data.on("session.execution.succeeded", (event) => turns.succeed(event)))
-        onCleanup(data.on("session.execution.failed", (event) => turns.cancel(event)))
-        onCleanup(data.on("session.execution.interrupted", (event) => turns.cancel(event)))
+        onCleanup(data.on("session.execution.succeeded", (event) => {
+          rolling.clear(event.data.sessionID)
+          turns.succeed(event)
+        }))
+        onCleanup(data.on("session.execution.failed", (event) => {
+          rolling.clear(event.data.sessionID)
+          turns.cancel(event)
+        }))
+        onCleanup(data.on("session.execution.interrupted", (event) => {
+          rolling.clear(event.data.sessionID)
+          turns.cancel(event)
+        }))
+        onCleanup(data.on("session.deleted", (event) => rolling.clear(event.data.sessionID)))
         onCleanup(data.on("session.step.started", (event) => turns.stepStarted(event)))
         onCleanup(data.on("session.step.streamed", (event) => turns.stepStreamed(event)))
         onCleanup(
@@ -82,6 +107,25 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
     },
   )
 
+  const readLiveMeter = (session: MountedSession, settleMs?: number) => {
+    const data = session.server.data
+    const id = session.id
+    const tick = now()
+    const running = data.session.status(id) === "running"
+    return liveMeter(data.session.message.list(id), {
+      now: tick,
+      running,
+      settleMs,
+      queued: !running && data.session.pending.list(id).length > 0,
+      approval: data.session.permission.list(id).length > 0,
+      answer: (data.session.form.list(id)?.length ?? 0) > 0,
+      backgroundTool: !running && data.shell.listBySession(id).some((shell) => shell.status === "running"),
+      subagent: !running && data.session.list().some((child) => child.parentID === id && data.session.status(child.id) === "running"),
+      firstOutput: (step) => firstOutput.get(id)?.get(step.id),
+      recentRate: running ? rollingByServer.get(data)?.rate(id, tick) : undefined,
+    })
+  }
+
   ctx.add(Style, footerCss)
   ctx.add(Style, indicatorCss)
   ctx.add(Style, historyCss)
@@ -94,9 +138,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       render: (input) => (
         <RunMeter
           session={input.session}
-          active={input.active}
-          now={now}
-          firstOutput={(step) => firstOutput.get(input.session.id)?.get(step.id)}
+          read={() => input.active ? readLiveMeter(input.session, 2_000) : undefined}
           showCost={() => ctx.stores.placement.value.cost}
         />
       ),
@@ -109,13 +151,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
       id: "meter",
       order: 20,
       show: (input) => {
-        const data = input.session.server.data
-        const running = data.session.status(input.session.id) === "running"
-        const meter = turnMeter(data.session.message.list(input.session.id), {
-          now: now(),
-          running,
-          firstOutput: (step) => firstOutput.get(input.session.id)?.get(step.id),
-        })
+        const meter = readLiveMeter(input.session)
 
         if (!meter) return undefined
 
@@ -202,7 +238,7 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   })
 
   ctx.add(SettingsPage, {
-    id: "run-meter",
+    id: "improved-meter",
     icon: "waveform",
     get title() {
       return ctx.t("settings.title")
